@@ -94,6 +94,10 @@ main{padding:24px 0 72px}
 .btn-perigo:hover{background:var(--revisao-fraca);color:var(--revisao);border-color:var(--revisao)}
 .btn-pequeno{min-height:32px;padding:0 11px;font-size:13px;border-radius:7px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+/* Leva para fora do cadastro — a seta é a mesma que marca o MemóriaSPU no catálogo. */
+.btn-externo{gap:6px}
+.btn-externo svg{width:12px;height:12px;flex:none}
+.ainda-nao-saiu{align-self:center;font-size:12.5px;color:var(--tinta-fraca);font-style:italic}
 .acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .acoes .direita{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px}
 
@@ -394,6 +398,9 @@ footer .credito small{display:block;font-size:11.5px;font-weight:700;letter-spac
         <span class="mudancas" id="mudancas" hidden></span>
       </div>
       <div class="direita">
+        <a class="btn btn-pequeno btn-externo" id="ver-catalogo" href="#" target="_blank" rel="noopener" hidden>Ver no catálogo
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <span class="ainda-nao-saiu" id="catalogo-pendente" hidden>ainda não saiu no catálogo</span>
         <button class="btn btn-pequeno" type="button" id="exportar">Exportar pendências</button>
         <button class="btn btn-pequeno" type="button" id="descartar" hidden>Descartar alterações</button>
         <button class="btn btn-pequeno" type="button" id="arquivar" hidden>Arquivar</button>
@@ -1006,6 +1013,46 @@ function desenharCabecalhoDaFicha() {
   $("#revisao").textContent = p.status_mapeamento === "Em revisão" ? "Tirar de revisão" : "Pôr em revisão";
   $("#revisao").className = "btn btn-pequeno" + (p.status_mapeamento === "Em revisão" ? "" : " btn-perigo");
   $("#exportar").hidden = !existe;
+  atualizarLinkDoCatalogo();
+}
+
+/* ---------- "Ver no catálogo" ----------
+   O catálogo público é um arquivo gerado da base, não a base. Publicar aqui não põe o
+   processo lá na hora: só a geração põe. Por isso o botão não aparece só por estar
+   publicado — ele confere se o processo já está no processos.json que está servido ao
+   lado. Sem essa conferência, o botão levaria a uma ficha dizendo "processo não
+   encontrado", que é mentira de tela: o processo existe, o catálogo é que está velho.
+
+   O arquivo é relido a cada meio minuto: quem acabou de publicar fica olhando a tela
+   esperando o catálogo sair, e guardar a resposta para sempre faria o aviso mentir ao
+   contrário — dizer que não saiu quando já saiu. */
+let idsNoCatalogo = null, lidoEm = 0;
+function carregarIdsDoCatalogo() {
+  if (!idsNoCatalogo || Date.now() - lidoEm > 30000) {
+    lidoEm = Date.now();
+    idsNoCatalogo = fetch("processos.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(lista => new Set(lista.map(x => Number(x.id))))
+      .catch(() => null);   /* null = não deu para conferir; aí o botão aparece assim mesmo */
+  }
+  return idsNoCatalogo;
+}
+
+async function atualizarLinkDoCatalogo() {
+  const link = $("#ver-catalogo"), aviso = $("#catalogo-pendente");
+  const id = atual.id;
+  if (id == null || atual.estado !== "publicado") {
+    link.hidden = true; aviso.hidden = true; return;
+  }
+  const ids = await carregarIdsDoCatalogo();
+  if (atual.id !== id) return;   /* trocou de ficha enquanto o arquivo carregava */
+  const saiu = ids === null || ids.has(Number(id));
+  link.href = "processo.html?id=" + id;
+  link.title = "Abre a ficha pública deste processo, em outra aba";
+  link.hidden = !saiu;
+  aviso.hidden = saiu;
+  aviso.title = "Este processo foi publicado, mas o catálogo ainda não foi gerado desde " +
+    "então. Use “Atualizar o catálogo agora”, na lista, e recarregue em um ou dois minutos.";
 }
 
 function aplicarModo() {
