@@ -184,6 +184,32 @@ td .meta{font-size:12.5px;color:var(--tinta-fraca)}
 .itens .acoes-item{display:flex;gap:6px;flex:none}
 .ligacao{font:inherit;font-size:13px;color:var(--marca);background:none;border:0;cursor:pointer;padding:2px 4px;border-radius:5px}
 .ligacao:hover{background:var(--papel)}
+
+/* ---------- buscador de normas no acervo do MemóriaSPU ---------- */
+.busca-acervo .achados{margin-top:8px;border:1px solid var(--linha);border-radius:8px;
+  background:var(--papel);max-height:290px;overflow-y:auto}
+.busca-acervo .achados button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;
+  color:var(--tinta);background:none;border:0;border-bottom:1px solid var(--linha);
+  padding:10px 12px;cursor:pointer}
+.busca-acervo .achados button:last-child{border-bottom:0}
+.busca-acervo .achados button:hover,.busca-acervo .achados button:focus-visible{
+  background:var(--marca-fraca);outline:0}
+.busca-acervo .achados button b{display:block;font-weight:600}
+.busca-acervo .achados button i{display:block;font-style:normal;font-size:12px;color:var(--tinta-fraca);margin-top:2px}
+.busca-acervo .achados .nada{padding:11px 12px;font-size:13.5px;color:var(--tinta-fraca);margin:0}
+.busca-acervo .achados button.ja{opacity:.5;cursor:default}
+/* Norma escrita à mão não tem id do acervo: o link dela pode envelhecer sem aviso. */
+.itens li.sem-id{border-left:4px solid var(--atencao)}
+.itens .marca-sem-id{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--atencao);margin-left:8px}
+details.a-mao{margin-top:14px;border-top:1px solid var(--linha);padding-top:12px}
+details.a-mao > summary{font-size:13px;font-weight:600;color:var(--tinta-fraca);cursor:pointer;
+  list-style:none;display:inline-flex;align-items:center;gap:7px}
+details.a-mao > summary::-webkit-details-marker{display:none}
+details.a-mao > summary::before{content:"+";font-size:15px;font-weight:700;color:var(--marca)}
+details.a-mao[open] > summary::before{content:"–"}
+details.a-mao > summary:hover{color:var(--marca)}
+details.a-mao .grade{margin-top:12px}
 .ligacao.perigo{color:var(--revisao)}
 .vazio{font-size:13.5px;color:var(--tinta-fraca);font-style:italic;margin:12px 0 0}
 
@@ -490,13 +516,29 @@ footer .credito small{display:block;font-size:11.5px;font-weight:700;letter-spac
 
       <div class="bloco">
         <h2>Normas relacionadas</h2>
-        <div class="grade">
-          <div class="campo"><label for="norma-titulo">Título</label>
-            <input type="text" id="norma-titulo" placeholder="Instrução Normativa SPU/MGI nº …"></div>
-          <div class="campo"><label for="norma-url">Link no MemóriaSPU</label>
-            <input type="url" id="norma-url" placeholder="https://memoria-spu.gestao.gov.br/…"></div>
+
+        <div class="campo busca-acervo">
+          <label for="norma-busca">Procurar no MemóriaSPU</label>
+          <input type="search" id="norma-busca" autocomplete="off"
+                 placeholder="Número, tipo ou ano — 9.636, instrução normativa, 2018">
+          <p class="dica" id="norma-contagem">Digite para procurar nas normas do acervo.</p>
+          <div class="achados" id="norma-achados" hidden></div>
         </div>
-        <p style="margin:12px 0 0"><button class="btn" type="button" id="add-norma">Acrescentar norma</button></p>
+
+        <details class="a-mao" id="norma-a-mao">
+          <summary>Escrever à mão, para norma que não está no acervo</summary>
+          <div class="grade">
+            <div class="campo"><label for="norma-titulo">Título</label>
+              <input type="text" id="norma-titulo" placeholder="Instrução Normativa SPU/MGI nº …"></div>
+            <div class="campo"><label for="norma-url">Link</label>
+              <input type="url" id="norma-url" placeholder="https://memoria-spu.gestao.gov.br/…"></div>
+          </div>
+          <p style="margin:12px 0 0"><button class="btn" type="button" id="add-norma">Acrescentar norma</button></p>
+          <p class="dica">Use só quando a norma não estiver no acervo. Assim registrada, ela
+            fica sem o identificador do MemóriaSPU — e é o identificador que permite refazer
+            o link quando o endereço muda.</p>
+        </details>
+
         <ul class="itens" id="lista-normas"></ul>
         <p class="vazio" id="normas-vazio" hidden>Nenhuma norma registrada.</p>
       </div>
@@ -1059,6 +1101,13 @@ function aplicarModo() {
   $$("#form-ficha input, #form-ficha select, #form-ficha textarea")
     .forEach(c => { c.disabled = modoLeitura; });
   $$("#form-ficha .btn").forEach(b => { b.disabled = modoLeitura; });
+  /* Em leitura, procurar norma no acervo não leva a nada: o resultado não tem onde entrar.
+     Some em vez de ficar desabilitado, para não oferecer uma ação que não existe. */
+  $("#norma-busca").closest(".busca-acervo").hidden = modoLeitura;
+  const aMao = $("#norma-a-mao");
+  aMao.hidden = modoLeitura;
+  if (modoLeitura) aMao.open = false;
+  if (modoLeitura) { $("#norma-achados").hidden = true; $("#norma-busca").value = ""; }
   trocarExemplos();
 }
 
@@ -1097,7 +1146,7 @@ function lerFicha() {
 
 const instantaneo = () => ({
   campos: lerFicha(),
-  normas: normas.map(x => ({ titulo: x.titulo, url: x.url })),
+  normas: normas.map(x => ({ titulo: x.titulo, url: x.url, memoria_id: x.memoria_id ?? null })),
   artefatos: artefatos.map(x => ({ titulo: x.titulo, url: x.url })),
   apontamentos: apontamentos.map(x => ({ campo: x.campo, observacao: x.observacao }))
 });
@@ -1230,11 +1279,104 @@ function desenharItens() {
 
 function listaHtml(lista, qual) {
   return lista.map(function (it, i) {
-    return "<li><span><b>" + esc(it.titulo) + "</b><small>" + esc(it.url) + "</small></span>" +
+    /* Norma vinda do buscador traz o id do acervo; escrita à mão, não. A marca existe
+       porque é a diferença entre link que se conserta sozinho e link que vira 404 calado. */
+    const semId = qual === "norma" && !it.memoria_id;
+    return '<li' + (semId ? ' class="sem-id"' : '') + "><span><b>" + esc(it.titulo) +
+      (semId ? '<span class="marca-sem-id">sem id do acervo</span>' : "") +
+      "</b><small>" + esc(it.url) + "</small></span>" +
       '<span class="acoes-item"><button class="ligacao perigo" type="button" data-tirar="' +
       qual + '" data-i="' + i + '">tirar</button></span></li>';
   }).join("");
 }
+
+/* ---------- o buscador de normas do MemóriaSPU ----------
+   Os 392 itens da coleção "Legislação e normativos" (382621) vêm de uma vez, na primeira
+   busca, e ficam na memória da aba. A API devolve no máximo 96 por página, então são cinco
+   chamadas; filtrar aqui é melhor do que usar o `search` dela, que procura no texto inteiro
+   do documento e devolve norma que não tem o número no título.
+
+   O que isto resolve: até 02/12/2026 a pessoa copiava a URL à mão, e os três defeitos que
+   apareceram naquela varredura vieram daí — caminho de coleção errado, slug com erro de
+   digitação do lado do acervo, e "2026" no lugar de "1998" no título. Escolhendo da lista,
+   título e link vêm do próprio acervo, e o id fica guardado. */
+const ACERVO = "https://memoria-spu.gestao.gov.br/wp-json/tainacan/v2/collection/382621/items";
+const semAcento = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+let normasDoAcervo = null;
+
+function carregarAcervo() {
+  if (normasDoAcervo) return normasDoAcervo;
+  normasDoAcervo = (async () => {
+    const tudo = [];
+    for (let pagina = 1; pagina <= 8; pagina++) {
+      const r = await fetch(ACERVO + "?perpage=96&paged=" + pagina + "&fetch_only=title,url,id");
+      if (!r.ok) throw new Error("acervo respondeu " + r.status);
+      const lote = (await r.json()).items || [];
+      tudo.push(...lote);
+      if (lote.length < 96) break;
+    }
+    return tudo.map(i => ({ id: Number(i.id), titulo: i.title, url: i.url,
+                            busca: semAcento(i.title) }));
+  })().catch(e => { normasDoAcervo = null; throw e; });
+  return normasDoAcervo;
+}
+
+let buscaEmCurso = 0;
+async function procurarNorma(termo) {
+  const caixa = $("#norma-achados"), contagem = $("#norma-contagem");
+  const t = semAcento(termo.trim());
+  if (t.length < 2) {
+    caixa.hidden = true;
+    contagem.textContent = "Digite para procurar nas normas do acervo.";
+    return;
+  }
+  const meu = ++buscaEmCurso;
+  let lista;
+  try {
+    if (!normasDoAcervo) contagem.textContent = "Carregando as normas do acervo…";
+    lista = await carregarAcervo();
+  } catch (e) {
+    if (meu !== buscaEmCurso) return;
+    caixa.hidden = true;
+    contagem.textContent = "Não consegui falar com o MemóriaSPU agora. " +
+      "Tente de novo, ou escreva a norma à mão, abaixo.";
+    return;
+  }
+  if (meu !== buscaEmCurso) return;   /* a pessoa continuou digitando */
+
+  /* Cada palavra do que foi digitado tem que aparecer no título. Procurar a frase inteira
+     erraria "instrução normativa 4", porque no acervo o título traz "nº" no meio. */
+  const palavras = t.split(/\s+/).filter(Boolean);
+  const achados = lista.filter(n => palavras.every(p => n.busca.includes(p)));
+  contagem.textContent = lista.length + " normas no acervo · " + achados.length +
+    (achados.length === 1 ? " encontrada" : " encontradas");
+  caixa.hidden = false;
+  caixa.innerHTML = achados.length
+    ? achados.slice(0, 40).map(n => {
+        const ja = normas.some(x => Number(x.memoria_id) === n.id);
+        return '<button type="button"' + (ja ? ' class="ja" disabled' : "") +
+          ' data-norma="' + n.id + '"><b>' + esc(n.titulo) + "</b><i>" +
+          (ja ? "já está nesta ficha" : esc(n.url.replace("https://memoria-spu.gestao.gov.br", ""))) +
+          "</i></button>";
+      }).join("")
+    : '<p class="nada">Nenhuma norma com essas palavras no título. Se ela não estiver no ' +
+      'acervo, escreva à mão, abaixo.</p>';
+}
+
+$("#norma-busca").addEventListener("input", e => procurarNorma(e.target.value));
+
+$("#norma-achados").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-norma]");
+  if (!b || b.disabled) return;
+  const lista = await carregarAcervo();
+  const n = lista.find(x => x.id === Number(b.dataset.norma));
+  if (!n) return;
+  normas.push({ titulo: n.titulo, url: n.url, memoria_id: n.id });
+  $("#norma-busca").value = "";
+  $("#norma-achados").hidden = true;
+  $("#norma-contagem").textContent = "Digite para procurar nas normas do acervo.";
+  desenharItens(); marcarMudancas();
+});
 
 function desenharApontamentos() {
   const lacunas = atual.id == null ? []
@@ -1283,7 +1425,9 @@ document.addEventListener("click", e => {
 function acrescentar(lista, idTitulo, idUrl) {
   const titulo = $(idTitulo).value.trim(), url = $(idUrl).value.trim();
   if (!titulo || !url) { recado("Para acrescentar, preencha o título e o link.", "aviso", false); return; }
-  lista.push({ titulo, url });
+  /* memoria_id nulo de propósito: escrita à mão é justamente a norma que não veio do
+     acervo, e a lista marca isso para quem olhar depois saber por que o link é frágil. */
+  lista.push(lista === normas ? { titulo, url, memoria_id: null } : { titulo, url });
   $(idTitulo).value = ""; $(idUrl).value = "";
   desenharItens(); marcarMudancas();
 }
@@ -1354,7 +1498,12 @@ async function gravarItens(id) {
     if (apagou) { recado("Não consegui gravar os itens: " + erroDe(apagou), "erro"); return false; }
     if (!lista.length) continue;
     const { error } = await base.from(tabela)
-      .insert(lista.map((it, i) => ({ processo_id: id, titulo: it.titulo, url: it.url, ordem: i })));
+      .insert(lista.map((it, i) => {
+        const linha = { processo_id: id, titulo: it.titulo, url: it.url, ordem: i };
+        /* Só processo_normas tem a coluna; documento correlato não vem do acervo de normas. */
+        if (tabela === "processo_normas") linha.memoria_id = it.memoria_id ?? null;
+        return linha;
+      }));
     if (error) { recado("Não consegui gravar os itens: " + erroDe(error), "erro"); return false; }
   }
   return true;
