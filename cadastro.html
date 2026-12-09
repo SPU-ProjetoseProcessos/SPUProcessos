@@ -189,8 +189,11 @@ td .meta{font-size:12.5px;color:var(--tinta-fraca)}
 
 /* O endereço do fluxo é para ir, não só para ler. A ação fica na linha do rótulo, à
    direita, e só aparece quando há endereço que dê para abrir. */
-.rotulo-linha{display:flex;align-items:baseline;gap:12px}
-.rotulo-linha > label{flex:1;min-width:0}
+/* A ação fica colada no rótulo, não jogada na outra ponta da linha: o campo do fluxo
+   ocupa a largura toda, e empurrar "abrir o fluxo" para a direita deixava a ação longe
+   de onde o olho está. */
+.rotulo-linha{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rotulo-linha > label{min-width:0}
 .abrir-link{display:inline-flex;align-items:center;gap:5px;flex:none;font:inherit;font-size:12.5px;
   font-weight:600;color:var(--marca);text-decoration:none;text-transform:none;letter-spacing:0;
   padding:2px 7px;border-radius:6px;margin-bottom:5px}
