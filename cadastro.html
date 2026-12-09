@@ -132,17 +132,19 @@ input:disabled,select:disabled,textarea:disabled{background:transparent;border-c
 /* Ficha que já existe: o que foi mexido grita, porque mexer no que está no ar é
    o momento que mais pede atenção. */
 .campo.mudou{box-shadow:-12px 0 0 -6px var(--marca)}
-.campo.mudou > label{color:var(--marca)}
-.campo.mudou > label::after{content:"alterado";margin-left:7px;padding:2px 7px;border-radius:5px;
+/* O rótulo pode estar direto no campo ou dentro da linha que o divide com uma ação,
+   como o "abrir o fluxo". As duas formas têm que acender igual. */
+.campo.mudou > label,.campo.mudou > .rotulo-linha > label{color:var(--marca)}
+.campo.mudou > label::after,.campo.mudou > .rotulo-linha > label::after{content:"alterado";margin-left:7px;padding:2px 7px;border-radius:5px;
   background:var(--marca);color:var(--papel);font-size:10px;font-weight:800;letter-spacing:.06em}
 .campo.mudou input,.campo.mudou select,.campo.mudou textarea{border-color:var(--marca)}
 
 /* Ficha nova: não há o que estar "alterado" — há o que falta e o que já foi
    preenchido. Vermelho vira verde conforme se escreve. */
-.campo.falta > label{color:var(--revisao)}
+.campo.falta > label,.campo.falta > .rotulo-linha > label{color:var(--revisao)}
 .campo.falta input,.campo.falta select,.campo.falta textarea{border-color:var(--revisao);background:var(--revisao-fraca)}
 .campo.pronto input,.campo.pronto select,.campo.pronto textarea{border-color:var(--ok);background:var(--ok-fraca)}
-.campo.pende > label{color:var(--atencao)}
+.campo.pende > label,.campo.pende > .rotulo-linha > label{color:var(--atencao)}
 .campo.pende input,.campo.pende select,.campo.pende textarea{border-color:var(--atencao)}
 
 .selo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:999px;
@@ -184,6 +186,20 @@ td .meta{font-size:12.5px;color:var(--tinta-fraca)}
 .itens .acoes-item{display:flex;gap:6px;flex:none}
 .ligacao{font:inherit;font-size:13px;color:var(--marca);background:none;border:0;cursor:pointer;padding:2px 4px;border-radius:5px}
 .ligacao:hover{background:var(--papel)}
+
+/* O endereço do fluxo é para ir, não só para ler. A ação fica na linha do rótulo, à
+   direita, e só aparece quando há endereço que dê para abrir. */
+.rotulo-linha{display:flex;align-items:baseline;gap:12px}
+.rotulo-linha > label{flex:1;min-width:0}
+.abrir-link{display:inline-flex;align-items:center;gap:5px;flex:none;font:inherit;font-size:12.5px;
+  font-weight:600;color:var(--marca);text-decoration:none;text-transform:none;letter-spacing:0;
+  padding:2px 7px;border-radius:6px;margin-bottom:5px}
+.abrir-link:hover{background:var(--marca-fraca);text-decoration:underline;text-underline-offset:3px}
+.abrir-link svg{width:11px;height:11px;flex:none}
+/* O endereço na lista de normas e documentos é link, não legenda. */
+.itens .endereco-item{color:var(--marca);text-decoration:none;overflow-wrap:anywhere}
+.itens .endereco-item:hover{text-decoration:underline;text-underline-offset:3px}
+.itens .endereco-item svg{width:10px;height:10px;margin-left:5px;flex:none;vertical-align:baseline}
 
 /* ---------- buscador de normas no acervo do MemóriaSPU ---------- */
 .busca-acervo .achados{margin-top:8px;border:1px solid var(--linha);border-radius:8px;
@@ -495,7 +511,11 @@ footer .credito small{display:block;font-size:11.5px;font-weight:700;letter-spac
                    title="No formato V1.0 — a letra V, um número, ponto e outro número.">
           </div>
           <div class="campo largo" data-campo="link_fluxo">
-            <label for="link">Link do fluxo publicado</label>
+            <div class="rotulo-linha">
+              <label for="link">Link do fluxo publicado</label>
+              <a class="abrir-link" id="abrir-fluxo" href="#" target="_blank" rel="noopener" hidden>abrir o fluxo
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+            </div>
             <input type="url" id="link" placeholder="https://spu-projetoseprocessos.github.io/…">
           </div>
           <div class="campo" data-campo="data_publicacao_fluxo">
@@ -1101,6 +1121,9 @@ function aplicarModo() {
   $$("#form-ficha input, #form-ficha select, #form-ficha textarea")
     .forEach(c => { c.disabled = modoLeitura; });
   $$("#form-ficha .btn").forEach(b => { b.disabled = modoLeitura; });
+  atualizarAbrirFluxo();
+  /* As listas mudam com o modo: o "tirar" só existe em edição. */
+  if (atual) desenharItens();
   /* Em leitura, procurar norma no acervo não leva a nada: o resultado não tem onde entrar.
      Some em vez de ficar desabilitado, para não oferecer uma ação que não existe. */
   $("#norma-busca").closest(".busca-acervo").hidden = modoLeitura;
@@ -1282,13 +1305,54 @@ function listaHtml(lista, qual) {
     /* Norma vinda do buscador traz o id do acervo; escrita à mão, não. A marca existe
        porque é a diferença entre link que se conserta sozinho e link que vira 404 calado. */
     const semId = qual === "norma" && !it.memoria_id;
+    /* O endereço aqui também serve para ir, não só para ler. Quando não é endereço de
+       verdade, fica texto — e aí a própria lista mostra que aquele registro está torto. */
+    const destino = enderecoSeguro(it.url);
+    const endereco = destino
+      ? '<a class="endereco-item" href="' + esc(destino) + '" target="_blank" rel="noopener">' +
+        esc(it.url) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M7 17 17 7M9 7h8v8"/></svg></a>'
+      : esc(it.url);
+    /* Tirar é ação de edição: em leitura ela não aparece. Antes aparecia, e quem clicasse
+       numa ficha publicada tirava o item da tela sem ter Salvar nem Descartar à mão. */
+    const acoes = modoLeitura ? "" :
+      '<span class="acoes-item"><button class="ligacao perigo" type="button" data-tirar="' +
+      qual + '" data-i="' + i + '">tirar</button></span>';
     return '<li' + (semId ? ' class="sem-id"' : '') + "><span><b>" + esc(it.titulo) +
       (semId ? '<span class="marca-sem-id">sem id do acervo</span>' : "") +
-      "</b><small>" + esc(it.url) + "</small></span>" +
-      '<span class="acoes-item"><button class="ligacao perigo" type="button" data-tirar="' +
-      qual + '" data-i="' + i + '">tirar</button></span></li>';
+      "</b><small>" + endereco + "</small></span>" + acoes + "</li>";
   }).join("");
 }
+
+/* ---------- abrir o fluxo a partir da ficha ----------
+   O campo guarda um endereço, e endereço serve para ir. Antes disto era preciso marcar o
+   texto, copiar e colar na barra do navegador — com o campo em leitura, que não parece
+   campo, isso nem era óbvio.
+
+   A ação só aparece quando o que está escrito é mesmo um endereço http ou https: oferecer
+   "abrir" para um campo com texto quebrado é prometer o que não se cumpre. Vale também
+   enquanto se edita, que é quando se quer conferir se o link colado foi o certo. */
+/* Devolve o endereço só quando ele é http ou https, e null em qualquer outro caso.
+   Vale para os dois lugares onde a tela transforma texto guardado em link clicável: o
+   campo do fluxo e as listas de normas e documentos. O que está no banco foi digitado por
+   gente, e um "javascript:" virando link numa tela logada é XSS servido pela própria casa. */
+function enderecoSeguro(bruto) {
+  try {
+    const u = new URL(String(bruto || "").trim());
+    return (u.protocol === "http:" || u.protocol === "https:") ? u.href : null;
+  } catch { return null; }
+}
+
+function atualizarAbrirFluxo() {
+  const a = $("#abrir-fluxo");
+  const destino = enderecoSeguro($("#link").value);
+  a.hidden = !destino;
+  /* Some o endereço junto com a ação: link escondido guardando o destino anterior é
+     armadilha esperando um descuido de CSS. */
+  a.setAttribute("href", destino || "#");
+}
+$("#link").addEventListener("input", atualizarAbrirFluxo);
 
 /* ---------- o buscador de normas do MemóriaSPU ----------
    Os 392 itens da coleção "Legislação e normativos" (382621) vêm de uma vez, na primeira
