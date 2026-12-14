@@ -336,6 +336,7 @@ footer .assina{font-size:11.5px}
 .tag-fonte .tf-rot{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:var(--fg-muted)}
 .tag-fonte .tf-val{font-size:13px;font-weight:700;color:var(--fg);line-height:1.3}
 .tag-fonte .tf-quando{font-family:var(--fonte-codigo);font-size:11.5px;color:var(--fg-muted)}
+.tag-fonte .tf-nota{font-size:11px;color:var(--fg-muted);margin-top:3px}
 .fontes .ressalva{flex-basis:100%;font-size:11.5px;color:var(--fg-muted);line-height:1.45;margin:0}
 @media (max-width:720px){
   .modulo{border-left:0;padding-left:0}
@@ -507,11 +508,12 @@ function brDate(iso){
   if(!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "?";
   var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0];
 }
-function tagFonte(rotulo, valor, quando, slot){
+function tagFonte(rotulo, valor, quando, slot, nota){
   return '<div class="tag-fonte" data-slot="' + slot + '">' +
     '<span class="tf-rot">' + esc(rotulo) + "</span>" +
     '<span class="tf-val">' + esc(valor) + "</span>" +
-    '<span class="tf-quando">' + esc(quando) + "</span></div>";
+    '<span class="tf-quando">' + esc(quando) + "</span>" +
+    (nota ? '<span class="tf-nota">' + esc(nota) + "</span>" : "") + "</div>";
 }
 /* As fontes mudam com a aba: no painel, SIORG e Transparência não se aplicam. */
 function desenhaFontes(vista){
@@ -523,9 +525,14 @@ function desenhaFontes(vista){
       '<p class="ressalva">Os números podem não bater com os do organograma: as origens são diferentes.</p>';
   } else {
     el.innerHTML =
-      tagFonte("Estrutura e competências", "Dados do SIORG", brDate(META.dataEstrutura), 1) +
+      /* A data é a da extração. Sem dizer até quando foi conferida, quem lê toma
+         a idade da extração por atraso — e a estrutura da SPU muda pouco. */
+      tagFonte("Estrutura e competências", "Dados do SIORG",
+               "extraído em " + brDate(META.dataEstrutura), 1,
+               META.estruturaConferidaEm
+                 ? "sem alteração até " + brDate(META.estruturaConferidaEm) : "") +
       tagFonte("Pessoas e servidores", "Portal da Transparência — dados abertos",
-               mesBR(META.mesReferencia || META.dataPessoas), 3) +
+               "mês de " + mesBR(META.mesReferencia || META.dataPessoas), 3) +
       '<p class="ressalva">' + (META.unidades||0) + " unidades e " + (META.pessoas||0) +
       " pessoas.</p>";
   }

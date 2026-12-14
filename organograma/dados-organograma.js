@@ -8,6 +8,7 @@ window.META_ORG = {
   "dataPessoas": "2026-11",
   "dataPainel": "2026-10-29",
   "fonteEstrutura": "SIORG",
+  "estruturaConferidaEm": "2026-12-14",
   "arquivoEstrutura": "dados-estrutura-spu.js",
   "fontePessoas": "Portal da Transparência — dados abertos",
   "arquivoPessoas": "202611_Servidores_SIAPE.zip",
